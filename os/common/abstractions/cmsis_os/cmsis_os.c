@@ -174,9 +174,21 @@ osStatus osThreadTerminate(osThreadId thread_id) {
  * @param[in] newprio               new priority level
  * @return                          The function execution status.
  * @retval osOK                     if the function succeeded.
+ * @retval osErrorParameter         if @p thread_id is NULL.
+ * @retval osErrorValue             if @p newprio is not a valid level.
  */
 osStatus osThreadSetPriority(osThreadId thread_id, osPriority newprio) {
   thread_t * tp = (thread_t *)thread_id;
+
+  if (tp == NULL) {
+    return osErrorParameter;
+  }
+  if ((newprio < osPriorityIdle) || (newprio > osPriorityRealtime)) {
+    return osErrorValue;
+  }
+  /* CMSIS priorities are relative to osPriorityNormal, as in
+     osThreadCreate().*/
+  newprio = (osPriority)(NORMALPRIO + newprio);
 
   chSysLock();
 

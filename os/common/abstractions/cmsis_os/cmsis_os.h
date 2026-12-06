@@ -552,10 +552,20 @@ static inline osStatus osThreadYield(void) {
 
 /**
  * @brief   Returns priority of a thread.
+ * @note    Reports the base priority set by @p osThreadCreate or
+ *          @p osThreadSetPriority, not a temporary priority inherited
+ *          through a mutex.
  */
 static inline osPriority osThreadGetPriority(osThreadId thread_id) {
 
-  return (osPriority)(NORMALPRIO - thread_id->hdr.pqueue.prio);
+  if (thread_id == NULL) {
+    return osPriorityError;
+  }
+#if CH_CFG_USE_MUTEXES
+  return (osPriority)((int)thread_id->realprio - NORMALPRIO);
+#else
+  return (osPriority)((int)thread_id->hdr.pqueue.prio - NORMALPRIO);
+#endif
 }
 
 /**
