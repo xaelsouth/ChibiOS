@@ -520,14 +520,15 @@ struct port_context {
 
 /**
  * @brief   Initialization of BASEPRI_NS part of thread context.
- * @note    All secure threads have BASEPRI_NS set to mask PendSV, this
- *          way a guest RTOS cannot reschedule while a secure thread
- *          is running, reschedule is delayed to when the non-secure
- *          thread running the guest is activated again.
+ * @note    All secure threads have BASEPRI_NS set to mask PendSV and all
+ *          the interrupts using the guest RTOS. The secure thread could
+ *          have preempted a critical zone of the guest, neither a
+ *          reschedule nor an ISR using the guest must happen until the
+ *          non-secure thread running the guest is activated again.
  */
 #if (PORT_KERNEL_MODE == PORT_KERNEL_MODE_HOST)  || defined(__DOXYGEN__)
 #define PORT_SETUP_CONTEXT_BASEPRI_NS(tp)                                   \
-  (tp)->ctx.basepri_ns = (uint32_t)CORTEX_PRIO_MASK(CORTEX_MINIMUM_PRIORITY)
+  (tp)->ctx.basepri_ns = (uint32_t)CORTEX_BASEPRI_KERNEL
 #else
 #define PORT_SETUP_CONTEXT_BASEPRI_NS(tp)
 #endif
@@ -608,16 +609,19 @@ struct port_context {
  *          is responsible for the context switch between 2 threads.
  * @note    The implementation of this code affects <b>directly</b> the context
  *          switch performance so optimize here as much as you can.
+ * @note    The lock state belongs to the thread, it is released before the
+ *          switch and taken again when the thread is resumed. New and
+ *          preempted threads are resumed in the unlocked state.
  *
  * @param[in] ntp       the thread to be switched in
  * @param[in] otp       the thread to be switched out
  */
 #define port_switch(ntp, otp) do {                                          \
-  __dbg_check_lock();                                                       \
+  __dbg_check_unlock();                                                     \
   register thread_t *_ntp asm ("r0") = (ntp);                               \
   register thread_t *_otp asm ("r1") = (otp);                               \
   asm volatile ("svc     #0" : : "r" (_otp), "r" (_ntp) : "memory");        \
-  __dbg_check_unlock();                                                     \
+  __dbg_check_lock();                                                       \
 } while (false)
 
 /**

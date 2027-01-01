@@ -87,8 +87,8 @@
                 .endm
 
                 .macro  PORT_RESTORE_INTEGER_CONTEXT
-                msr     BASEPRI_NS, r1
                 ldmia   r0!, {r1-r11, lr}
+                msr     BASEPRI_NS, r1
                 msr     PSP, r2
                 msr     BASEPRI, r3
                 .endm
@@ -213,6 +213,7 @@ PendSV_Handler:
                    a NS exception, in that case a reschedule cannot be
                    performed immediately.*/
                 ldr     r0, =SCB_ICSR
+                ldr     r0, [r0]
                 tst     r0, #(1 << 11)
                 beq.w   port_delay_reschedule   /* Tail call on far address.*/
 #endif

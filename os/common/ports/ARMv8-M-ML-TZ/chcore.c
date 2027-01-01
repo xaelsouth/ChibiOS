@@ -65,6 +65,12 @@ void port_delay_reschedule(void) {
 
 /**
  * @brief   Tail ISR context switch code.
+ * @note    PendSV can be served late, after the required switch has already
+ *          been performed by the thread going to sleep, the condition must
+ *          be checked again.
+ * @note    The function returns with BASEPRI still raised, the PendSV handler
+ *          restores the value of the selected thread. ISRs using the kernel
+ *          must not run before the thread context has been restored.
  *
  * @return              The thread being switched-in.
  */
@@ -74,9 +80,16 @@ thread_t *port_schedule_next(void) {
   chSysLock();
 
   /* TODO statistics, tracing etc */
-  ntp = chSchSelectFirst();
+  if (chSchIsPreemptionRequired()) {
+    ntp = chSchSelectFirst();
+  }
+  else {
+    ntp = chThdGetSelfX();
+  }
 
-  chSysUnlock();
+  /* Logical unlock only.*/
+  __dbg_check_unlock();
+  __stats_stop_measure_crit_thd();
 
   return ntp;
 }
@@ -101,8 +114,9 @@ void port_init(os_instance_t *oip) {
     aircr |= (uint32_t)((0x5FAUL << SCB_AIRCR_VECTKEY_Pos) | SCB_AIRCR_PRIS_Msk);
     SCB->AIRCR =  aircr;
 
-    /* Secure threads keep PendSV-NS masked, this is a secure thread.*/
-    __TZ_set_BASEPRI_NS((uint32_t)CORTEX_PRIO_MASK(CORTEX_MINIMUM_PRIORITY));
+    /* Secure threads keep the ISRs using the guest RTOS and PendSV-NS
+       masked, this is a secure thread.*/
+    __TZ_set_BASEPRI_NS((uint32_t)CORTEX_BASEPRI_KERNEL);
   }
 #endif
 
